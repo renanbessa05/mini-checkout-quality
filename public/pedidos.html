@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedidos — Mini Checkout</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+    <div class="layout">
+        <main class="main" id="mainContent">
+            <!-- Page Header -->
+            <div class="page-header fade-in">
+                <div class="page-header__left">
+                    <h1 class="page-header__title">Pedidos</h1>
+                    <p class="page-header__subtitle">Acompanhe todos os pedidos e seus detalhes</p>
+                </div>
+                <div class="page-header__actions">
+                    <button class="btn btn--outline btn--sm" onclick="carregarPedidos()">↻ Atualizar</button>
+                    <a href="/novo-pedido.html" class="btn btn--primary">
+                        <span class="btn__icon">+</span> Novo Pedido
+                    </a>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid fade-in stagger-1" style="grid-template-columns: repeat(3, 1fr);">
+                <div class="stat-card stat-card--emerald">
+                    <div class="stat-card__icon">📑</div>
+                    <div class="stat-card__label">Total de Pedidos</div>
+                    <div class="stat-card__value" id="totalPedidos">—</div>
+                </div>
+                <div class="stat-card stat-card--indigo">
+                    <div class="stat-card__icon">🔓</div>
+                    <div class="stat-card__label">Abertos</div>
+                    <div class="stat-card__value" id="totalAbertos">—</div>
+                </div>
+                <div class="stat-card stat-card--cyan">
+                    <div class="stat-card__icon">✅</div>
+                    <div class="stat-card__label">Finalizados</div>
+                    <div class="stat-card__value" id="totalFinalizados">—</div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="card card--no-hover fade-in stagger-2" style="padding:1rem 1.5rem; margin-bottom:1.25rem;">
+                <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                    <span
+                        style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Filtrar:</span>
+                    <button class="btn btn--outline btn--sm filter-btn filter-btn--active" data-filter="all"
+                        onclick="setFilter('all')">
+                        Todos
+                    </button>
+                    <button class="btn btn--outline btn--sm filter-btn" data-filter="ABERTO"
+                        onclick="setFilter('ABERTO')">
+                        🔓 Abertos
+                    </button>
+                    <button class="btn btn--outline btn--sm filter-btn" data-filter="FINALIZADO"
+                        onclick="setFilter('FINALIZADO')">
+                        ✅ Finalizados
+                    </button>
+                </div>
+            </div>
+
+            <!-- Orders List -->
+            <div class="card card--no-hover fade-in stagger-3">
+                <div id="listaPedidos">
+                    <div class="empty-state">
+                        <div class="empty-state__icon">📑</div>
+                        <p class="empty-state__text">Nenhum pedido criado</p>
+                        <p class="empty-state__sub">Crie um novo pedido para começar</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/utils.js"></script>
+    <script>
+        initPage('pedidos');
+
+        let allPedidos = [];
+        let currentFilter = 'all';
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('filter-btn--active', btn.dataset.filter === filter);
+                if (btn.dataset.filter === filter) {
+                    btn.style.background = 'rgba(99,102,241,0.12)';
+                    btn.style.borderColor = 'var(--border-hover)';
+                    btn.style.color = 'var(--text-primary)';
+                } else {
+                    btn.style.background = '';
+                    btn.style.borderColor = '';
+                    btn.style.color = '';
+                }
+            });
+            renderPedidos();
+        }
+
+        function renderPedidos() {
+            const container = document.getElementById('listaPedidos');
+            const filtered = currentFilter === 'all'
+                ? allPedidos
+                : allPedidos.filter(p => p.status === currentFilter);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state__icon">📑</div>
+            <p class="empty-state__text">${currentFilter === 'all' ? 'Nenhum pedido criado' : `Nenhum pedido ${currentFilter.toLowerCase()}`}</p>
+            <p class="empty-state__sub">${currentFilter === 'all' ? 'Crie um novo pedido para começar' : 'Altere o filtro para ver outros pedidos'}</p>
+          </div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(pedido => `
+        <div class="order-card">
+          <div class="order-card__header">
+            <div class="order-card__id">
+              Pedido <span class="order-card__id-num">#${padId(pedido.id)}</span>
+              ${pedido.itens ? `<span style="font-size:0.75rem;color:var(--text-muted);font-weight:400;">${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}</span>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              ${pedido.status === 'ABERTO' ? `
+                <button class="btn btn--warning btn--sm" onclick="finalizarPedido(${pedido.id})" style="width:auto;">
+                  ✓ Finalizar
+                </button>
+              ` : ''}
+              <span class="badge ${pedido.status === 'ABERTO' ? 'badge--open' : 'badge--closed'}">
+                <span class="badge__dot"></span> ${pedido.status}
+              </span>
+            </div>
+          </div>
+
+          ${pedido.itens && pedido.itens.length > 0 ? `
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th style="text-align:center">Qtd</th>
+                    <th style="text-align:right">Unitário</th>
+                    <th style="text-align:right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pedido.itens.map(item => `
+                    <tr>
+                      <td class="td-name">${item.produto_nome || 'Produto #' + item.produto_id}</td>
+                      <td style="text-align:center">${item.quantidade}×</td>
+                      <td class="td-price" style="text-align:right">${formatCurrency(item.preco_unitario)}</td>
+                      <td class="td-subtotal" style="text-align:right">${formatCurrency(item.quantidade * item.preco_unitario)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="empty-state" style="padding:1rem;">
+              <p class="empty-state__text" style="font-size:0.82rem;">Nenhum item • <a href="/novo-pedido.html" style="color:var(--accent-from);text-decoration:none;">Adicionar itens →</a></p>
+            </div>
+          `}
+
+          <div class="order-card__total">
+            <span class="order-card__total-label">Total do Pedido</span>
+            <span class="order-card__total-value">${formatCurrency(pedido.total)}</span>
+          </div>
+        </div>
+      `).join('');
+        }
+
+        async function carregarPedidos() {
+            try {
+                const pedidos = await apiFetch('/pedidos');
+                if (!pedidos) return;
+
+                allPedidos = pedidos;
+
+                // Stats
+                document.getElementById('totalPedidos').textContent = pedidos.length;
+                document.getElementById('totalAbertos').textContent = pedidos.filter(p => p.status === 'ABERTO').length;
+                document.getElementById('totalFinalizados').textContent = pedidos.filter(p => p.status === 'FINALIZADO').length;
+
+                renderPedidos();
+            } catch (err) {
+                showToast('Erro ao carregar pedidos', 'error');
+            }
+        }
+
+        async function finalizarPedido(id) {
+            const data = await apiFetch(`/pedidos/${id}/finalizar`, { method: 'POST' });
+            if (data) {
+                showToast(`Pedido #${padId(id)} finalizado! Total: ${formatCurrency(data.total)}`);
+                carregarPedidos();
+                updateSidebarBadges();
+            }
+        }
+
+        carregarPedidos();
+    </script>
+</body>
+
+</html>

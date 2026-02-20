@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produtos — Mini Checkout</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+    <div class="layout">
+        <main class="main" id="mainContent">
+            <!-- Page Header -->
+            <div class="page-header fade-in">
+                <div class="page-header__left">
+                    <h1 class="page-header__title">Produtos</h1>
+                    <p class="page-header__subtitle">Gerencie o catálogo de produtos da loja</p>
+                </div>
+            </div>
+
+            <div class="grid-2 fade-in stagger-1">
+                <!-- Cadastrar Produto -->
+                <div class="card card--no-hover">
+                    <div class="card__header">
+                        <div class="card__title">
+                            <div class="card__icon card__icon--indigo">✨</div>
+                            Cadastrar Produto
+                        </div>
+                    </div>
+
+                    <form id="formProduto">
+                        <div class="form-group">
+                            <label class="form-label" for="nomeProduto">Nome do Produto</label>
+                            <input class="form-input form-input--lg" type="text" id="nomeProduto"
+                                placeholder="Ex: MacBook Pro M3 512GB" required>
+                            <p class="form-helper">Nome completo e descritivo do produto</p>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="precoProduto">Preço (R$)</label>
+                            <input class="form-input form-input--lg" type="number" id="precoProduto" placeholder="0,00"
+                                step="0.01" min="0" required>
+                            <p class="form-helper">Valor deve ser maior ou igual a zero</p>
+                        </div>
+                        <button type="submit" class="btn btn--primary btn--full btn--lg" id="btnCadastrar">
+                            <span class="btn__icon">+</span> Cadastrar Produto
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Stats / Info Panel -->
+                <div style="display:flex;flex-direction:column;gap:1.25rem;">
+                    <div class="stat-card stat-card--indigo">
+                        <div class="stat-card__icon">📦</div>
+                        <div class="stat-card__label">Total de Produtos</div>
+                        <div class="stat-card__value" id="totalProdutos">0</div>
+                    </div>
+
+                    <div class="card card--no-hover" style="flex:1;">
+                        <div class="card__header">
+                            <div class="card__title">
+                                <div class="card__icon card__icon--cyan">💡</div>
+                                Dicas
+                            </div>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                            <div
+                                style="display:flex;align-items:flex-start;gap:0.6rem;font-size:0.85rem;color:var(--text-secondary);">
+                                <span style="color:var(--accent-emerald);font-size:1rem;">✓</span>
+                                Use nomes descritivos com marca, modelo e especificações
+                            </div>
+                            <div
+                                style="display:flex;align-items:flex-start;gap:0.6rem;font-size:0.85rem;color:var(--text-secondary);">
+                                <span style="color:var(--accent-emerald);font-size:1rem;">✓</span>
+                                O preço é salvo no momento da adição ao pedido
+                            </div>
+                            <div
+                                style="display:flex;align-items:flex-start;gap:0.6rem;font-size:0.85rem;color:var(--text-secondary);">
+                                <span style="color:var(--accent-emerald);font-size:1rem;">✓</span>
+                                Produtos precisam existir antes de serem adicionados a pedidos
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product List -->
+            <div class="card card--no-hover fade-in stagger-2" style="margin-top:1.25rem;">
+                <div class="card__header">
+                    <div class="card__title">
+                        <div class="card__icon card__icon--emerald">📋</div>
+                        Catálogo de Produtos
+                    </div>
+                    <button class="btn btn--outline btn--sm" onclick="carregarProdutos()">↻ Atualizar</button>
+                </div>
+                <div id="listaProdutos">
+                    <div class="empty-state">
+                        <div class="empty-state__icon">📦</div>
+                        <p class="empty-state__text">Nenhum produto cadastrado</p>
+                        <p class="empty-state__sub">Use o formulário acima para adicionar o primeiro</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/utils.js"></script>
+    <script>
+        initPage('produtos');
+
+        async function carregarProdutos() {
+            try {
+                const produtos = await apiFetch('/produtos');
+                if (!produtos) return;
+
+                document.getElementById('totalProdutos').textContent = produtos.length;
+                const container = document.getElementById('listaProdutos');
+
+                if (produtos.length === 0) {
+                    container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state__icon">📦</div>
+              <p class="empty-state__text">Nenhum produto cadastrado</p>
+              <p class="empty-state__sub">Use o formulário acima para adicionar o primeiro</p>
+            </div>`;
+                    return;
+                }
+
+                container.innerHTML = `
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nome do Produto</th>
+                  <th style="text-align:right">Preço</th>
+                  <th style="text-align:right">Cadastrado em</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${produtos.map(p => `
+                  <tr>
+                    <td class="td-id">#${padId(p.id)}</td>
+                    <td class="td-name">${p.nome}</td>
+                    <td class="td-price" style="text-align:right">${formatCurrency(p.preco)}</td>
+                    <td style="text-align:right;color:var(--text-muted);font-size:0.82rem;">
+                      ${p.criado_em ? new Date(p.criado_em).toLocaleDateString('pt-BR') : '—'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+            } catch (err) {
+                showToast('Erro ao carregar produtos', 'error');
+            }
+        }
+
+        document.getElementById('formProduto').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnCadastrar');
+            setLoading(btn, true, 'Salvando...');
+
+            try {
+                const nome = document.getElementById('nomeProduto').value.trim();
+                const preco = parseFloat(document.getElementById('precoProduto').value);
+
+                const data = await apiFetch('/produtos', {
+                    method: 'POST',
+                    body: JSON.stringify({ nome, preco }),
+                });
+
+                if (data) {
+                    showToast(`"${data.nome}" cadastrado com sucesso!`);
+                    e.target.reset();
+                    carregarProdutos();
+                    updateSidebarBadges();
+                }
+            } catch (err) {
+                showToast('Erro ao criar produto', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        });
+
+        carregarProdutos();
+    </script>
+</body>
+
+</html>
