@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logs da API — Mini Checkout</title>
+  <meta name="description" content="Visualize e gerencie os logs automáticos de todas as requisições da API do Mini Checkout.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    /* ─── Log-specific styles ─── */
+    .log-stats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .log-filters {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+    }
+
+    .log-filters .form-select,
+    .log-filters .form-input {
+      width: auto;
+      min-width: 160px;
+    }
+
+    .log-table-wrapper {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+    }
+
+    .log-table-wrapper table {
+      min-width: 1100px;
+    }
+
+    /* Method badges */
+    .method-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.6rem;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      border-radius: 6px;
+      font-family: 'Consolas', 'SF Mono', monospace;
+      min-width: 52px;
+    }
+
+    .method-badge--GET {
+      background: rgba(34, 197, 94, 0.12);
+      color: #34d399;
+      border: 1px solid rgba(34, 197, 94, 0.2);
+    }
+
+    .method-badge--POST {
+      background: rgba(59, 130, 246, 0.12);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .method-badge--PUT {
+      background: rgba(245, 158, 11, 0.12);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+
+    .method-badge--PATCH {
+      background: rgba(168, 85, 247, 0.12);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.2);
+    }
+
+    .method-badge--DELETE {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.2);
+    }
+
+    /* Status badges */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 6px;
+      font-family: 'Consolas', 'SF Mono', monospace;
+    }
+
+    .status-badge--success {
+      background: rgba(34, 197, 94, 0.1);
+      color: #34d399;
+    }
+
+    .status-badge--redirect {
+      background: rgba(245, 158, 11, 0.1);
+      color: #fbbf24;
+    }
+
+    .status-badge--client-error {
+      background: rgba(244, 63, 94, 0.1);
+      color: #fb7185;
+    }
+
+    .status-badge--server-error {
+      background: rgba(220, 38, 38, 0.15);
+      color: #f87171;
+    }
+
+    /* Response time indicators */
+    .time-badge {
+      font-family: 'Consolas', 'SF Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .time-badge--fast { color: #34d399; }
+    .time-badge--normal { color: #fbbf24; }
+    .time-badge--slow { color: #fb7185; }
+
+    /* URL cell */
+    .log-url {
+      font-family: 'Consolas', 'SF Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Action cell */
+    .log-action {
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      font-weight: 500;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* User cell */
+    .log-user {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .log-user__avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      color: #fff;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Resource affected */
+    .log-resource {
+      font-size: 0.75rem;
+      color: var(--accent-cyan);
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Timestamp */
+    .log-timestamp {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 0;
+    }
+
+    .pagination__info {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .pagination__buttons {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    /* Detail Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-content {
+      background: var(--bg-card-solid);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      max-width: 800px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      position: relative;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: var(--transition-fast);
+    }
+
+    .modal-close:hover {
+      background: rgba(244, 63, 94, 0.1);
+      border-color: rgba(244, 63, 94, 0.3);
+      color: var(--danger);
+    }
+
+    .modal-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-heading);
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .modal-section {
+      margin-bottom: 1rem;
+    }
+
+    .modal-section__label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .modal-section__value {
+      font-family: 'Consolas', 'SF Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem 1rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .modal-section__inline {
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      padding: 0.4rem 0;
+    }
+
+    .modal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .modal-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .modal-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 1.25rem 0;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Pulse animation for live indicator */
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 2s ease-in-out infinite;
+      margin-right: 0.4rem;
+    }
+
+    /* Auto-refresh toggle */
+    .auto-refresh {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .auto-refresh input[type="checkbox"] {
+      accent-color: var(--accent-from);
+    }
+
+    /* User Stats Panel */
+    .user-stats-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .user-stats-panel__title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .user-stats-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .user-stats-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      background: rgba(99, 102, 241, 0.06);
+      border: 1px solid rgba(99, 102, 241, 0.1);
+      border-radius: 8px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .user-stats-item:hover {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: rgba(99, 102, 241, 0.25);
+      color: var(--text-primary);
+    }
+
+    .user-stats-item__count {
+      font-weight: 700;
+      color: var(--accent-from);
+      font-size: 0.72rem;
+    }
+
+    @media (max-width: 1100px) {
+      .log-stats { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+      .log-stats { grid-template-columns: 1fr 1fr; }
+      .log-filters { flex-direction: column; align-items: stretch; }
+      .log-filters .form-select,
+      .log-filters .form-input { min-width: unset; width: 100%; }
+      .modal-grid { grid-template-columns: 1fr; }
+      .modal-grid-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 480px) {
+      .log-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <main class="main" id="mainContent">
+      <!-- Page Header -->
+      <div class="page-header fade-in">
+        <div class="page-header__left">
+          <h1 class="page-header__title">
+            <span class="live-dot"></span> Logs da API
+          </h1>
+          <p class="page-header__subtitle">Registro automático completo de todas as operações do sistema</p>
+        </div>
+        <div class="page-header__actions">
+          <div class="auto-refresh">
+            <input type="checkbox" id="autoRefresh" checked>
+            <label for="autoRefresh">Auto-atualizar</label>
+          </div>
+          <button class="btn btn--outline btn--sm" id="btnRefresh" onclick="loadLogs()">
+            🔄 Atualizar
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="log-stats fade-in stagger-1">
+        <div class="stat-card stat-card--indigo">
+          <div class="stat-card__icon">📡</div>
+          <div class="stat-card__label">Total Requisições</div>
+          <div class="stat-card__value" id="statTotal">—</div>
+        </div>
+        <div class="stat-card stat-card--emerald">
+          <div class="stat-card__icon">✅</div>
+          <div class="stat-card__label">Sucesso</div>
+          <div class="stat-card__value" id="statSucesso">—</div>
+        </div>
+        <div class="stat-card stat-card--rose">
+          <div class="stat-card__icon">❌</div>
+          <div class="stat-card__label">Erros</div>
+          <div class="stat-card__value" id="statErros">—</div>
+        </div>
+        <div class="stat-card stat-card--cyan">
+          <div class="stat-card__icon">⚡</div>
+          <div class="stat-card__label">Tempo Médio</div>
+          <div class="stat-card__value" id="statTempo">—</div>
+        </div>
+        <div class="stat-card" style="border-color:rgba(168,85,247,0.15);">
+          <div class="stat-card__icon">👥</div>
+          <div class="stat-card__label">Usuários Ativos</div>
+          <div class="stat-card__value" id="statUsuarios">—</div>
+          <div style="position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#a855f7,#6366f1);"></div>
+        </div>
+      </div>
+
+      <!-- User Stats Panel -->
+      <div class="user-stats-panel fade-in stagger-2" id="userStatsPanel" style="display:none;">
+        <div class="user-stats-panel__title">👤 Atividade por Usuário</div>
+        <div class="user-stats-list" id="userStatsList"></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="log-filters fade-in stagger-2">
+        <select class="form-select" id="filterMethod" onchange="resetAndLoad()">
+          <option value="">Todos os Métodos</option>
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="PATCH">PATCH</option>
+          <option value="DELETE">DELETE</option>
+        </select>
+        <select class="form-select" id="filterStatus" onchange="resetAndLoad()">
+          <option value="">Todos os Status</option>
+          <option value="success">2xx Sucesso</option>
+          <option value="error">4xx/5xx Erros</option>
+        </select>
+        <select class="form-select" id="filterUser" onchange="resetAndLoad()">
+          <option value="">Todos os Usuários</option>
+        </select>
+        <input type="number" class="form-input" id="filterLimit" placeholder="Limite" min="1" max="500"
+          value="50" onchange="resetAndLoad()" style="width:120px;">
+      </div>
+
+      <!-- Logs Table -->
+      <div class="log-table-wrapper fade-in stagger-3">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Usuário</th>
+              <th>Ação</th>
+              <th>Método</th>
+              <th>URL</th>
+              <th>Status</th>
+              <th>Tempo</th>
+              <th>Recurso Afetado</th>
+              <th>Data/Hora</th>
+              <th>Detalhes</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody">
+            <tr>
+              <td colspan="10">
+                <div class="empty-state" style="padding:2rem;">
+                  <div class="empty-state__icon">📋</div>
+                  <p class="empty-state__text">Carregando logs...</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination fade-in stagger-4">
+        <div class="pagination__info" id="paginationInfo">—</div>
+        <div class="pagination__buttons">
+          <button class="btn btn--outline btn--sm" id="btnPrev" onclick="prevPage()" disabled>← Anterior</button>
+          <button class="btn btn--outline btn--sm" id="btnNext" onclick="nextPage()">Próxima →</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="modal-overlay" id="modalOverlay" style="display:none;" onclick="closeModal(event)">
+    <div class="modal-content" id="modalContent">
+      <button class="modal-close" onclick="document.getElementById('modalOverlay').style.display='none'">✕</button>
+      <div class="modal-title">📋 Detalhes Completos do Log</div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    initPage('logs');
+
+    let currentOffset = 0;
+    let currentTotal = 0;
+    let autoRefreshInterval = null;
+
+    // ─── Load Stats ───
+    async function loadStats() {
+      try {
+        const res = await fetch(`${API}/logs/stats`);
+        const stats = await res.json();
+
+        document.getElementById('statTotal').textContent = stats.totalRequisicoes.toLocaleString('pt-BR');
+        document.getElementById('statErros').textContent = stats.totalErros.toLocaleString('pt-BR');
+        document.getElementById('statSucesso').textContent = (stats.totalRequisicoes - stats.totalErros).toLocaleString('pt-BR');
+        document.getElementById('statTempo').textContent = stats.tempoMedioMs + 'ms';
+
+        // Users
+        const totalUsers = stats.porUsuario ? stats.porUsuario.length : 0;
+        document.getElementById('statUsuarios').textContent = totalUsers;
+
+        // User stats panel
+        if (stats.porUsuario && stats.porUsuario.length > 0) {
+          const panel = document.getElementById('userStatsPanel');
+          const list = document.getElementById('userStatsList');
+          panel.style.display = 'block';
+          list.innerHTML = stats.porUsuario.map(u => `
+            <div class="user-stats-item" onclick="filterByUser('${escapeHtml(u.usuario)}')">
+              <span style="font-size:0.9rem;">👤</span>
+              <span>${escapeHtml(u.usuario)}</span>
+              <span class="user-stats-item__count">${u.total}</span>
+            </div>
+          `).join('');
+        }
+
+        // Populate user filter dropdown
+        loadUserFilter(stats.porUsuario || []);
+      } catch (err) {
+        console.error('Erro ao carregar stats:', err);
+      }
+    }
+
+    // ─── Load User Filter Options ───
+    function loadUserFilter(porUsuario) {
+      const select = document.getElementById('filterUser');
+      const currentValue = select.value;
+
+      // Keep first option, rebuild rest
+      const firstOption = select.options[0];
+      select.innerHTML = '';
+      select.appendChild(firstOption);
+
+      porUsuario.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.usuario;
+        opt.textContent = `${u.usuario} (${u.total})`;
+        select.appendChild(opt);
+      });
+
+      select.value = currentValue;
+    }
+
+    // ─── Filter by user (from stats panel click) ───
+    function filterByUser(usuario) {
+      document.getElementById('filterUser').value = usuario;
+      resetAndLoad();
+    }
+
+    // ─── Load Logs ───
+    async function loadLogs() {
+      try {
+        const limit = parseInt(document.getElementById('filterLimit').value, 10) || 50;
+        const method = document.getElementById('filterMethod').value;
+        const statusFilter = document.getElementById('filterStatus').value;
+        const userFilter = document.getElementById('filterUser').value;
+
+        let url = `${API}/logs?limit=${limit}&offset=${currentOffset}`;
+        if (method) url += `&metodo=${method}`;
+        if (userFilter) url += `&usuario=${encodeURIComponent(userFilter)}`;
+
+        const res = await fetch(url);
+        const data = await res.json();
+
+        currentTotal = data.total;
+
+        let logs = data.dados;
+
+        // Client-side status filtering
+        if (statusFilter === 'success') {
+          logs = logs.filter(l => l.status_code >= 200 && l.status_code < 400);
+        } else if (statusFilter === 'error') {
+          logs = logs.filter(l => l.status_code >= 400);
+        }
+
+        renderLogs(logs);
+        updatePagination(limit);
+        loadStats();
+      } catch (err) {
+        showToast('Erro ao carregar logs', 'error');
+        console.error(err);
+      }
+    }
+
+    function resetAndLoad() {
+      currentOffset = 0;
+      loadLogs();
+    }
+
+    // ─── Render Logs Table ───
+    function renderLogs(logs) {
+      const tbody = document.getElementById('logsTableBody');
+
+      if (logs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10">
+              <div class="empty-state" style="padding:2rem;">
+                <div class="empty-state__icon">📋</div>
+                <p class="empty-state__text">Nenhum log encontrado</p>
+                <p class="empty-state__sub">As requisições da API serão registradas automaticamente</p>
+              </div>
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = logs.map(log => `
+        <tr>
+          <td class="td-id">#${padId(log.id)}</td>
+          <td>${getUserBadge(log.usuario)}</td>
+          <td><span class="log-action" title="${escapeHtml(log.acao || '')}">${escapeHtml(log.acao || '—')}</span></td>
+          <td><span class="method-badge method-badge--${log.metodo}">${log.metodo}</span></td>
+          <td><span class="log-url" title="${escapeHtml(log.url)}">${escapeHtml(log.url)}</span></td>
+          <td>${getStatusBadge(log.status_code)}</td>
+          <td>${getTimeBadge(log.tempo_resposta_ms)}</td>
+          <td><span class="log-resource" title="${escapeHtml(log.recurso_afetado || '')}">${escapeHtml(log.recurso_afetado || '—')}</span></td>
+          <td class="log-timestamp">${formatDateTime(log.criado_em)}</td>
+          <td>
+            <button class="btn btn--outline btn--sm" onclick='showDetail(${JSON.stringify(log).replace(/'/g, "\\'")})'>
+              👁️
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ─── Helper Functions ───
+    function getUserBadge(usuario) {
+      if (!usuario || usuario === 'Anônimo') {
+        return `<span class="log-user">
+          <span class="log-user__avatar" style="background:linear-gradient(135deg,#475569,#64748b);">?</span>
+          <span style="color:var(--text-muted);">Anônimo</span>
+        </span>`;
+      }
+      const initials = usuario.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+      return `<span class="log-user">
+        <span class="log-user__avatar">${initials}</span>
+        <span>${escapeHtml(usuario)}</span>
+      </span>`;
+    }
+
+    function getStatusBadge(code) {
+      if (!code) return '<span class="status-badge">—</span>';
+      let cls = 'success';
+      let icon = '●';
+      if (code >= 500) { cls = 'server-error'; }
+      else if (code >= 400) { cls = 'client-error'; }
+      else if (code >= 300) { cls = 'redirect'; }
+      return `<span class="status-badge status-badge--${cls}"><span style="font-size:0.5rem;">${icon}</span> ${code}</span>`;
+    }
+
+    function getTimeBadge(ms) {
+      if (ms === null || ms === undefined) return '—';
+      let cls = 'fast';
+      if (ms > 500) cls = 'slow';
+      else if (ms > 100) cls = 'normal';
+      return `<span class="time-badge time-badge--${cls}">${ms.toFixed(1)}ms</span>`;
+    }
+
+    function formatDateTime(dateStr) {
+      if (!dateStr) return '—';
+      try {
+        const d = new Date(dateStr + 'Z');
+        return d.toLocaleString('pt-BR', {
+          day: '2-digit', month: '2-digit', year: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+      } catch {
+        return dateStr;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatJson(str) {
+      if (!str) return 'Nenhum dado';
+      try {
+        return JSON.stringify(JSON.parse(str), null, 2);
+      } catch {
+        return str;
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    // ─── Detail Modal ───
+    function showDetail(log) {
+      const modal = document.getElementById('modalOverlay');
+      const body = document.getElementById('modalBody');
+
+      body.innerHTML = `
+        <!-- Cabeçalho: Usuário e Ação -->
+        <div style="
+          background:rgba(99,102,241,0.06); border:1px solid rgba(99,102,241,0.12);
+          border-radius:12px; padding:1rem 1.25rem; margin-bottom:1.25rem;
+          display:flex; align-items:center; gap:1rem;
+        ">
+          <div style="
+            width:42px; height:42px; border-radius:10px;
+            background:linear-gradient(135deg,#6366f1,#a855f7);
+            display:flex; align-items:center; justify-content:center;
+            font-size:1rem; flex-shrink:0;
+          ">👤</div>
+          <div>
+            <div style="font-weight:700; color:var(--text-heading); font-size:1rem;">
+              ${escapeHtml(log.usuario || 'Anônimo')}
+            </div>
+            <div style="font-size:0.82rem; color:var(--text-secondary);">
+              ${escapeHtml(log.acao || 'Ação não identificada')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Info grid principal -->
+        <div class="modal-grid-3">
+          <div class="modal-section">
+            <div class="modal-section__label">Método</div>
+            <div style="padding:0.5rem 0;"><span class="method-badge method-badge--${log.metodo}">${log.metodo}</span></div>
+          </div>
+          <div class="modal-section">
+            <div class="modal-section__label">Status</div>
+            <div style="padding:0.5rem 0;">${getStatusBadge(log.status_code)}</div>
+          </div>
+          <div class="modal-section">
+            <div class="modal-section__label">Tempo de Resposta</div>
+            <div style="padding:0.5rem 0;">${getTimeBadge(log.tempo_resposta_ms)}</div>
+          </div>
+        </div>
+
+        <div class="modal-grid">
+          <div class="modal-section">
+            <div class="modal-section__label">ID do Log</div>
+            <div class="modal-section__inline" style="font-family:Consolas,monospace;color:var(--accent-from);">#${padId(log.id)}</div>
+          </div>
+          <div class="modal-section">
+            <div class="modal-section__label">Tamanho da Resposta</div>
+            <div class="modal-section__inline">${formatBytes(log.response_size)}</div>
+          </div>
+        </div>
+
+        <div class="modal-divider"></div>
+
+        <!-- Recurso Afetado -->
+        ${log.recurso_afetado ? `
+        <div class="modal-section">
+          <div class="modal-section__label">🎯 Recurso Afetado</div>
+          <div class="modal-section__value" style="color:var(--accent-cyan); border-color:rgba(34,211,238,0.15); background:rgba(34,211,238,0.04);">
+            ${escapeHtml(log.recurso_afetado)}
+          </div>
+        </div>` : ''}
+
+        <div class="modal-section">
+          <div class="modal-section__label">URL Completa</div>
+          <div class="modal-section__value">${escapeHtml(log.url)}</div>
+        </div>
+
+        ${log.query_params ? `
+        <div class="modal-section">
+          <div class="modal-section__label">Parâmetros de Query</div>
+          <div class="modal-section__value">${escapeHtml(formatJson(log.query_params))}</div>
+        </div>` : ''}
+
+        <div class="modal-divider"></div>
+
+        <!-- Informações de rede -->
+        <div class="modal-grid">
+          <div class="modal-section">
+            <div class="modal-section__label">IP do Cliente</div>
+            <div class="modal-section__value">${log.ip || 'Desconhecido'}</div>
+          </div>
+          <div class="modal-section">
+            <div class="modal-section__label">Hostname</div>
+            <div class="modal-section__value">${escapeHtml(log.hostname) || 'Desconhecido'}</div>
+          </div>
+        </div>
+
+        <div class="modal-grid">
+          <div class="modal-section">
+            <div class="modal-section__label">Content-Type</div>
+            <div class="modal-section__value">${escapeHtml(log.content_type) || 'Não informado'}</div>
+          </div>
+          <div class="modal-section">
+            <div class="modal-section__label">Referrer</div>
+            <div class="modal-section__value">${escapeHtml(log.referrer) || 'Direto'}</div>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <div class="modal-section__label">User-Agent</div>
+          <div class="modal-section__value" style="font-size:0.75rem;">${escapeHtml(log.user_agent) || 'Desconhecido'}</div>
+        </div>
+
+        <div class="modal-divider"></div>
+
+        <!-- Payloads -->
+        <div class="modal-section">
+          <div class="modal-section__label">📤 Corpo da Requisição (Request Body)</div>
+          <div class="modal-section__value">${escapeHtml(formatJson(log.request_body))}</div>
+        </div>
+
+        <div class="modal-section">
+          <div class="modal-section__label">📥 Corpo da Resposta (Response Body)</div>
+          <div class="modal-section__value">${escapeHtml(formatJson(log.response_body))}</div>
+        </div>
+
+        <div class="modal-divider"></div>
+
+        <div class="modal-section">
+          <div class="modal-section__label">📅 Data e Hora</div>
+          <div class="modal-section__inline">${formatDateTime(log.criado_em)}</div>
+        </div>
+      `;
+
+      modal.style.display = 'flex';
+    }
+
+    function closeModal(event) {
+      if (event.target === document.getElementById('modalOverlay')) {
+        document.getElementById('modalOverlay').style.display = 'none';
+      }
+    }
+
+    // Close modal with Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.getElementById('modalOverlay').style.display = 'none';
+      }
+    });
+
+    // ─── Pagination ───
+    function updatePagination(limit) {
+      const info = document.getElementById('paginationInfo');
+      if (currentTotal === 0) {
+        info.textContent = 'Nenhum registro';
+      } else {
+        const end = Math.min(currentOffset + limit, currentTotal);
+        info.textContent = `Mostrando ${currentOffset + 1}–${end} de ${currentTotal} registros`;
+      }
+
+      document.getElementById('btnPrev').disabled = currentOffset === 0;
+      document.getElementById('btnNext').disabled = currentOffset + (parseInt(document.getElementById('filterLimit').value, 10) || 50) >= currentTotal;
+    }
+
+    function prevPage() {
+      const limit = parseInt(document.getElementById('filterLimit').value, 10) || 50;
+      currentOffset = Math.max(0, currentOffset - limit);
+      loadLogs();
+    }
+
+    function nextPage() {
+      const limit = parseInt(document.getElementById('filterLimit').value, 10) || 50;
+      if (currentOffset + limit < currentTotal) {
+        currentOffset += limit;
+        loadLogs();
+      }
+    }
+
+    // ─── Auto-Refresh ───
+    function setupAutoRefresh() {
+      const checkbox = document.getElementById('autoRefresh');
+
+      function toggle() {
+        if (checkbox.checked) {
+          autoRefreshInterval = setInterval(loadLogs, 10000);
+        } else {
+          if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+        }
+      }
+
+      checkbox.addEventListener('change', toggle);
+      toggle();
+    }
+
+    // ─── Init ───
+    loadLogs();
+    setupAutoRefresh();
+  </script>
+</body>
+
+</html>

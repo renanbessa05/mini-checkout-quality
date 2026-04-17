@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Mini Checkout</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+  <div class="layout">
+    <main class="main" id="mainContent">
+      <!-- Page Header -->
+      <div class="page-header fade-in">
+        <div class="page-header__left">
+          <h1 class="page-header__title">Dashboard</h1>
+          <p class="page-header__subtitle">Visão geral do sistema de pedidos</p>
+        </div>
+        <div class="page-header__actions">
+          <a href="/novo-pedido.html" class="btn btn--primary">
+            <span class="btn__icon">+</span> Novo Pedido
+          </a>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid fade-in stagger-1">
+        <div class="stat-card stat-card--indigo">
+          <div class="stat-card__icon">📦</div>
+          <div class="stat-card__label">Produtos</div>
+          <div class="stat-card__value" id="totalProdutos">—</div>
+        </div>
+        <div class="stat-card stat-card--emerald">
+          <div class="stat-card__icon">📑</div>
+          <div class="stat-card__label">Pedidos</div>
+          <div class="stat-card__value" id="totalPedidos">—</div>
+        </div>
+        <div class="stat-card stat-card--cyan">
+          <div class="stat-card__icon">💰</div>
+          <div class="stat-card__label">Faturamento</div>
+          <div class="stat-card__value" id="totalFaturamento">—</div>
+        </div>
+        <div class="stat-card stat-card--rose">
+          <div class="stat-card__icon">📈</div>
+          <div class="stat-card__label">Ticket Médio</div>
+          <div class="stat-card__value" id="ticketMedio">—</div>
+        </div>
+      </div>
+
+      <!-- Grid: Recent + Quick Actions -->
+      <div class="grid-2 fade-in stagger-2">
+        <!-- Recent Orders -->
+        <div class="card card--no-hover">
+          <div class="card__header">
+            <div class="card__title">
+              <div class="card__icon card__icon--rose">📑</div>
+              Pedidos Recentes
+            </div>
+            <a href="/pedidos.html" class="btn btn--outline btn--sm">Ver todos →</a>
+          </div>
+          <div id="recentOrders">
+            <div class="empty-state">
+              <div class="empty-state__icon">📑</div>
+              <p class="empty-state__text">Nenhum pedido ainda</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions + Top Products -->
+        <div style="display:flex;flex-direction:column;gap:1.25rem;">
+          <!-- Quick Actions -->
+          <div class="card card--no-hover">
+            <div class="card__header">
+              <div class="card__title">
+                <div class="card__icon card__icon--indigo">⚡</div>
+                Ações Rápidas
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.6rem;">
+              <a href="/produtos.html" class="btn btn--outline btn--full" style="justify-content:flex-start;">
+                <span class="btn__icon">📦</span> Gerenciar Produtos
+              </a>
+              <a href="/novo-pedido.html" class="btn btn--outline btn--full" style="justify-content:flex-start;">
+                <span class="btn__icon">🛒</span> Criar Novo Pedido
+              </a>
+              <a href="/pedidos.html" class="btn btn--outline btn--full" style="justify-content:flex-start;">
+                <span class="btn__icon">📑</span> Ver Todos os Pedidos
+              </a>
+            </div>
+          </div>
+
+          <!-- Products Summary -->
+          <div class="card card--no-hover">
+            <div class="card__header">
+              <div class="card__title">
+                <div class="card__icon card__icon--emerald">📦</div>
+                Produtos Cadastrados
+              </div>
+              <a href="/produtos.html" class="btn btn--outline btn--sm">Ver todos →</a>
+            </div>
+            <div id="recentProducts">
+              <div class="empty-state" style="padding:1.5rem;">
+                <p class="empty-state__text">Nenhum produto</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    initPage('dashboard');
+
+    async function loadDashboard() {
+      try {
+        const [produtos, pedidos] = await Promise.all([
+          apiFetch('/produtos'),
+          apiFetch('/pedidos'),
+        ]);
+
+        // Stats
+        document.getElementById('totalProdutos').textContent = produtos.length;
+        document.getElementById('totalPedidos').textContent = pedidos.length;
+
+        const finalizados = pedidos.filter(p => p.status === 'FINALIZADO');
+        const faturamento = finalizados.reduce((s, p) => s + (p.total || 0), 0);
+        document.getElementById('totalFaturamento').textContent = formatCurrency(faturamento);
+
+        const ticket = finalizados.length > 0 ? faturamento / finalizados.length : 0;
+        document.getElementById('ticketMedio').textContent = formatCurrency(ticket);
+
+        // Recent orders (last 5)
+        const recentContainer = document.getElementById('recentOrders');
+        const recent = pedidos.slice(-5).reverse();
+        if (recent.length === 0) {
+          recentContainer.innerHTML = `
+            <div class="empty-state" style="padding:1.5rem;">
+              <p class="empty-state__text">Nenhum pedido criado</p>
+              <a href="/novo-pedido.html" class="btn btn--primary btn--sm" style="margin-top:0.75rem;width:auto;display:inline-flex;">Criar Primeiro</a>
+            </div>`;
+        } else {
+          recentContainer.innerHTML = recent.map(p => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--border);">
+              <div>
+                <span style="font-weight:600;color:var(--text-primary);">Pedido</span>
+                <span style="font-family:Consolas,monospace;color:var(--accent-from);font-size:0.85rem;">#${padId(p.id)}</span>
+                <span style="margin-left:0.5rem;" class="badge ${p.status === 'ABERTO' ? 'badge--open' : 'badge--closed'}">
+                  <span class="badge__dot"></span> ${p.status}
+                </span>
+              </div>
+              <span style="font-weight:700;color:var(--accent-emerald);">${formatCurrency(p.total)}</span>
+            </div>
+          `).join('');
+        }
+
+        // Recent products (last 5)
+        const prodContainer = document.getElementById('recentProducts');
+        const recentProds = produtos.slice(-5).reverse();
+        if (recentProds.length === 0) {
+          prodContainer.innerHTML = `
+            <div class="empty-state" style="padding:1rem;">
+              <p class="empty-state__text">Nenhum produto</p>
+              <a href="/produtos.html" class="btn btn--primary btn--sm" style="margin-top:0.5rem;width:auto;display:inline-flex;">Cadastrar</a>
+            </div>`;
+        } else {
+          prodContainer.innerHTML = recentProds.map(p => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid var(--border);">
+              <span class="td-name">${p.nome}</span>
+              <span class="td-price">${formatCurrency(p.preco)}</span>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        showToast('Erro ao carregar dashboard', 'error');
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+
+</html>

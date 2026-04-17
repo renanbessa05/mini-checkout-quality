@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novo Pedido — Mini Checkout</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        /* Page-specific: step indicator */
+        .steps {
+            display: flex;
+            gap: 0;
+            margin-bottom: 2rem;
+        }
+
+        .step {
+            flex: 1;
+            text-align: center;
+            position: relative;
+            padding: 1rem 0.5rem;
+        }
+
+        .step__num {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--bg-input);
+            border: 2px solid var(--border);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 0.4rem;
+            transition: var(--transition);
+        }
+
+        .step--active .step__num {
+            background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+            border-color: var(--accent-from);
+            color: #fff;
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3);
+        }
+
+        .step--done .step__num {
+            background: var(--success);
+            border-color: var(--success);
+            color: #fff;
+        }
+
+        .step__label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .step--active .step__label {
+            color: var(--text-primary);
+        }
+
+        .step--done .step__label {
+            color: var(--success);
+        }
+
+        .step__line {
+            position: absolute;
+            top: 28px;
+            right: -50%;
+            width: 100%;
+            height: 2px;
+            background: var(--border);
+            z-index: -1;
+        }
+
+        .step--done .step__line {
+            background: var(--success);
+        }
+
+        .step:last-child .step__line {
+            display: none;
+        }
+
+        /* Step panels */
+        .step-panel {
+            display: none;
+        }
+
+        .step-panel--active {
+            display: block;
+        }
+
+        /* Live order preview */
+        .live-preview {
+            background: rgba(15, 20, 35, 0.8);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+        }
+
+        .live-preview__empty {
+            text-align: center;
+            padding: 1rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout">
+        <main class="main" id="mainContent">
+            <!-- Page Header -->
+            <div class="page-header fade-in">
+                <div class="page-header__left">
+                    <h1 class="page-header__title">Novo Pedido</h1>
+                    <p class="page-header__subtitle">Siga os passos para montar um pedido completo</p>
+                </div>
+            </div>
+
+            <!-- Step Indicator -->
+            <div class="steps fade-in stagger-1">
+                <div class="step step--active" id="step1indicator">
+                    <div class="step__num">1</div>
+                    <span class="step__label">Criar Pedido</span>
+                    <div class="step__line"></div>
+                </div>
+                <div class="step" id="step2indicator">
+                    <div class="step__num">2</div>
+                    <span class="step__label">Adicionar Itens</span>
+                    <div class="step__line"></div>
+                </div>
+                <div class="step" id="step3indicator">
+                    <div class="step__num">3</div>
+                    <span class="step__label">Finalizar</span>
+                </div>
+            </div>
+
+            <div class="grid-2 fade-in stagger-2">
+                <!-- Left: Steps -->
+                <div>
+                    <!-- Step 1: Create Order -->
+                    <div class="step-panel step-panel--active" id="stepPanel1">
+                        <div class="card card--no-hover">
+                            <div class="card__header">
+                                <div class="card__title">
+                                    <div class="card__icon card__icon--indigo">⚡</div>
+                                    Criar Pedido
+                                </div>
+                            </div>
+                            <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.25rem;">
+                                Clique no botão abaixo para criar um novo pedido. Ele ficará com status <strong
+                                    style="color:var(--success);">ABERTO</strong> até que você finalize.
+                            </p>
+                            <button class="btn btn--success btn--full btn--lg" id="btnCriarPedido">
+                                <span class="btn__icon">🛒</span> Criar Novo Pedido
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Add Items -->
+                    <div class="step-panel" id="stepPanel2">
+                        <div class="card card--no-hover">
+                            <div class="card__header">
+                                <div class="card__title">
+                                    <div class="card__icon card__icon--emerald">📦</div>
+                                    Adicionar Itens
+                                </div>
+                                <span style="font-size:0.82rem;color:var(--text-muted);">
+                                    Pedido <span style="color:var(--accent-from);font-weight:700;"
+                                        id="currentOrderLabel">#—</span>
+                                </span>
+                            </div>
+
+                            <form id="formItem">
+                                <div class="form-group">
+                                    <label class="form-label" for="produtoSelect">Produto</label>
+                                    <select class="form-select" id="produtoSelect" required>
+                                        <option value="">Selecione um produto...</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="quantidade">Quantidade</label>
+                                    <input class="form-input" type="number" id="quantidade" value="1" min="1" required>
+                                </div>
+                                <button type="submit" class="btn btn--primary btn--full" id="btnAddItem">
+                                    <span class="btn__icon">+</span> Adicionar ao Pedido
+                                </button>
+                            </form>
+
+                            <div style="margin-top:1rem;text-align:center;">
+                                <button class="btn btn--warning btn--full" id="btnGoFinalize">
+                                    Avançar para Finalização →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Finalize -->
+                    <div class="step-panel" id="stepPanel3">
+                        <div class="card card--no-hover">
+                            <div class="card__header">
+                                <div class="card__title">
+                                    <div class="card__icon card__icon--amber">✅</div>
+                                    Finalizar Pedido
+                                </div>
+                            </div>
+
+                            <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.25rem;">
+                                Revise os itens e o total ao lado. Ao finalizar, o pedido será fechado e não poderá mais
+                                ser alterado.
+                            </p>
+
+                            <button class="btn btn--success btn--full btn--lg" id="btnFinalizar">
+                                <span class="btn__icon">✓</span> Confirmar e Finalizar Pedido
+                            </button>
+
+                            <div style="margin-top:0.75rem;">
+                                <button class="btn btn--outline btn--full btn--sm" id="btnBackToItems">
+                                    ← Voltar e adicionar mais itens
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Success message (hidden initially) -->
+                        <div class="card card--no-hover" id="successCard"
+                            style="display:none; margin-top:1.25rem; text-align:center;">
+                            <div style="font-size:3rem; margin-bottom:0.5rem;">🎉</div>
+                            <h3 style="color:var(--text-heading);margin-bottom:0.5rem;font-size:1.2rem;">Pedido
+                                Finalizado!</h3>
+                            <p style="color:var(--text-secondary);margin-bottom:1rem;" id="successMessage"></p>
+                            <div style="display:flex;gap:0.5rem;">
+                                <button class="btn btn--primary btn--full" onclick="resetFlow()">
+                                    Criar Outro Pedido
+                                </button>
+                                <a href="/pedidos.html" class="btn btn--outline btn--full">
+                                    Ver Todos os Pedidos
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Live Preview -->
+                <div>
+                    <div class="card card--no-hover" style="position:sticky;top:2rem;">
+                        <div class="card__header">
+                            <div class="card__title">
+                                <div class="card__icon card__icon--cyan">👁️</div>
+                                Resumo do Pedido
+                            </div>
+                        </div>
+                        <div class="live-preview" id="livePreview">
+                            <div class="live-preview__empty">
+                                Crie um pedido para começar
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/utils.js"></script>
+    <script>
+        initPage('novo-pedido');
+
+        let currentOrderId = null;
+        let orderItems = [];
+
+        // ─── Step Navigation ───
+
+        function goToStep(step) {
+            // Panels
+            document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('step-panel--active'));
+            document.getElementById(`stepPanel${step}`).classList.add('step-panel--active');
+
+            // Indicators
+            for (let i = 1; i <= 3; i++) {
+                const el = document.getElementById(`step${i}indicator`);
+                el.className = 'step';
+                if (i < step) el.classList.add('step--done');
+                if (i === step) el.classList.add('step--active');
+            }
+        }
+
+        // ─── Load Products for Select ───
+
+        async function loadProducts() {
+            try {
+                const produtos = await apiFetch('/produtos');
+                if (!produtos) return;
+
+                const select = document.getElementById('produtoSelect');
+                select.innerHTML = '<option value="">Selecione um produto...</option>' +
+                    produtos.map(p =>
+                        `<option value="${p.id}" data-price="${p.preco}">${p.nome} — ${formatCurrency(p.preco)}</option>`
+                    ).join('');
+            } catch (e) { }
+        }
+
+        // ─── Update Live Preview ───
+
+        function updatePreview() {
+            const container = document.getElementById('livePreview');
+
+            if (!currentOrderId) {
+                container.innerHTML = '<div class="live-preview__empty">Crie um pedido para começar</div>';
+                return;
+            }
+
+            const total = orderItems.reduce((s, i) => s + i.preco_unitario * i.quantidade, 0);
+
+            container.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+          <span style="font-weight:700;color:var(--text-heading);">Pedido <span style="color:var(--accent-from);">#${padId(currentOrderId)}</span></span>
+          <span class="badge badge--open"><span class="badge__dot"></span> ABERTO</span>
+        </div>
+
+        ${orderItems.length > 0 ? `
+          <div class="table-wrapper" style="margin-bottom:0.75rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th style="text-align:center">Qtd</th>
+                  <th style="text-align:right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${orderItems.map(item => `
+                  <tr>
+                    <td class="td-name">${item.produto_nome}</td>
+                    <td style="text-align:center">${item.quantidade}×</td>
+                    <td class="td-subtotal" style="text-align:right">${formatCurrency(item.preco_unitario * item.quantidade)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:0.75rem;border-top:1px solid var(--border);">
+            <span style="font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">Total</span>
+            <span style="font-size:1.3rem;font-weight:800;background:linear-gradient(135deg,var(--accent-emerald),var(--accent-cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">${formatCurrency(total)}</span>
+          </div>
+        ` : '<div class="live-preview__empty">Adicione itens ao pedido</div>'}
+      `;
+        }
+
+        // ─── Step 1: Create Order ───
+
+        document.getElementById('btnCriarPedido').addEventListener('click', async () => {
+            const btn = document.getElementById('btnCriarPedido');
+            setLoading(btn, true, 'Criando...');
+
+            try {
+                const data = await apiFetch('/pedidos', { method: 'POST' });
+                if (data) {
+                    currentOrderId = data.id;
+                    orderItems = [];
+                    showToast(`Pedido #${padId(data.id)} criado!`);
+                    document.getElementById('currentOrderLabel').textContent = `#${padId(data.id)}`;
+                    updatePreview();
+                    goToStep(2);
+                    updateSidebarBadges();
+                }
+            } catch (err) {
+                showToast('Erro ao criar pedido', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        });
+
+        // ─── Step 2: Add Items ───
+
+        document.getElementById('formItem').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnAddItem');
+            setLoading(btn, true, 'Adicionando...');
+
+            try {
+                const produtoId = parseInt(document.getElementById('produtoSelect').value);
+                const quantidade = parseInt(document.getElementById('quantidade').value);
+                const selectedOption = document.getElementById('produtoSelect').selectedOptions[0];
+                const produtoNome = selectedOption.textContent.split(' — ')[0];
+
+                const data = await apiFetch(`/pedidos/${currentOrderId}/itens`, {
+                    method: 'POST',
+                    body: JSON.stringify({ produtoId, quantidade }),
+                });
+
+                if (data) {
+                    orderItems.push({
+                        ...data,
+                        produto_nome: produtoNome,
+                    });
+                    showToast(`${quantidade}x ${produtoNome} adicionado!`);
+                    document.getElementById('produtoSelect').value = '';
+                    document.getElementById('quantidade').value = '1';
+                    updatePreview();
+                }
+            } catch (err) {
+                showToast('Erro ao adicionar item', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        });
+
+        document.getElementById('btnGoFinalize').addEventListener('click', () => {
+            if (orderItems.length === 0) {
+                showToast('Adicione pelo menos um item antes de finalizar', 'error');
+                return;
+            }
+            goToStep(3);
+        });
+
+        // ─── Step 3: Finalize ───
+
+        document.getElementById('btnFinalizar').addEventListener('click', async () => {
+            const btn = document.getElementById('btnFinalizar');
+            setLoading(btn, true, 'Finalizando...');
+
+            try {
+                const data = await apiFetch(`/pedidos/${currentOrderId}/finalizar`, { method: 'POST' });
+                if (data) {
+                    showToast(`Pedido #${padId(currentOrderId)} finalizado! Total: ${formatCurrency(data.total)}`);
+                    document.getElementById('successMessage').textContent =
+                        `Pedido #${padId(currentOrderId)} foi finalizado com sucesso. Total: ${formatCurrency(data.total)}`;
+                    document.getElementById('successCard').style.display = 'block';
+                    btn.style.display = 'none';
+                    document.getElementById('btnBackToItems').style.display = 'none';
+
+                    // Update preview badge to finalized
+                    updatePreview();
+                    updateSidebarBadges();
+                }
+            } catch (err) {
+                showToast('Erro ao finalizar pedido', 'error');
+            } finally {
+                setLoading(btn, false);
+            }
+        });
+
+        document.getElementById('btnBackToItems').addEventListener('click', () => goToStep(2));
+
+        // ─── Reset Flow ───
+
+        function resetFlow() {
+            currentOrderId = null;
+            orderItems = [];
+            document.getElementById('successCard').style.display = 'none';
+            document.getElementById('btnFinalizar').style.display = '';
+            document.getElementById('btnBackToItems').style.display = '';
+            updatePreview();
+            goToStep(1);
+        }
+
+        // Init
+        loadProducts();
+    </script>
+</body>
+
+</html>
